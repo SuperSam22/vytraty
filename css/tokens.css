@@ -1,0 +1,22 @@
+@font-face { font-family: Golos; font-weight: 400 900; font-display: swap; src: url(../assets/fonts/golos-latin.woff2) format('woff2'); unicode-range: U+20-7E, U+A0-FF, U+2BC, U+2013-2014, U+2018-201E, U+2026, U+20AC, U+2212; }
+@font-face { font-family: Golos; font-weight: 400 900; font-display: swap; src: url(../assets/fonts/golos-cyrillic.woff2) format('woff2'); unicode-range: U+401-45F, U+490-491, U+2116; }
+@font-face { font-family: Golos; font-weight: 400 900; font-display: swap; src: url(../assets/fonts/golos-cyrillic-ext.woff2) format('woff2'); unicode-range: U+492-4FF, U+20B4; }
+
+:root {
+  color-scheme: light;
+  --bg: #FFFDF7; --card: #FFFFFF; --text: #2B2A27; --muted: #66625A;
+  --line: #ECE8DD; --track: #E6E2D8; --key: #F4F1E8;
+  --minus-bg: #F7D9CB; --minus-fg: #7A2E10; --plus-bg: #D5ECD6; --plus-fg: #235C26;
+  --danger: #B3261E; --on-color: #FFFFFF; --other: #8A867C; --buddy: #2B2A27; --limb: #2B2A27; --screen: #FFFDF7; --face: #2B2A27;
+  --c-green: #12995A; --c-blue: #2563EB; --c-ochre: #C07F00; --c-cyan: #0398CD; --c-violet: #806BF6; --c-slate: #5F6885; --c-olive: #6B5E10;
+  --c-rose: #FF3F7C; --c-lime: #7A9A00; --c-plum: #8E24C4; --c-orange: #EE6312; --c-cocoa: #8A4530; --c-pink: #D056AC; --c-teal: #0A6062;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #111111; --card: #1D1D1D; --text: #F3F1EC; --muted: #ABA79E;
+  --line: #2E2D2B; --track: #33322F; --key: #232322;
+  --minus-bg: #5A2A17; --minus-fg: #FFD9C8; --plus-bg: #1F4A24; --plus-fg: #CFF0D2;
+  --danger: #FF8A80; --on-color: #FFFFFF; --other: #8D8980; --buddy: #F3F1EC; --limb: #F3F1EC; --screen: #1D1D1D; --face: #F3F1EC;
+  --c-green: #17A562; --c-blue: #3B78FF; --c-ochre: #C48500; --c-cyan: #0A9BD1; --c-violet: #8B78FA; --c-slate: #767F9E; --c-olive: #857433;
+  --c-rose: #FF4A82; --c-lime: #86A300; --c-plum: #A83EDD; --c-orange: #F0671A; --c-cocoa: #A35A42; --c-pink: #D45FB1; --c-teal: #2BA8A0;
+}

@@ -1,0 +1,5 @@
+*.csv
+*backup*.json
+private/
+node_modules/
+.DS_Store
