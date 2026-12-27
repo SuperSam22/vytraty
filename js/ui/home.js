@@ -7,7 +7,7 @@ import { orbit } from './ring.js';
 import { helper } from './helper.js';
 import { helperTips } from '../helper.js';
 import { badge } from './parts.js';
-import { monthSwitch, dayList, percent } from './records.js';
+import { monthSwitch, currencySwitch, dayList, percent } from './records.js';
 
 export function home(state, on) {
   const { records, categories, month, main, filter } = state;
@@ -34,6 +34,7 @@ export function home(state, on) {
   return h('div', {},
     h('main', { className: 'page' }, top,
       state.updateReady && banner('Є нова версія застосунку.', ['Оновити', on.update]),
+      currencySwitch(main, on.currency),
       orbit({ summary, categories, records, main, colorOf, onCategory: (c) => on.add('expense', c), onMore: on.more, onRing: () => on.filter(null) }),
       totals,
       banners(),

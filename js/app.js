@@ -29,6 +29,7 @@ let store;
 
 const get = (key, fallback) => setting(store.data, key, fallback);
 const main = () => get('main', 'UAH');
+const shown = () => get('shown') ?? main(); // у якій валюті показувати суми
 const rate = () => get('rate');
 const rateAuto = () => get('rateAuto', true);
 const put = (key, value) => commit({ put: { settings: [{ key, value }] } });
@@ -90,9 +91,10 @@ addEventListener('popstate', (e) => {
 
 function homeScreen() {
   return home({
-    ...ui, records: store.data.records, categories: store.data.categories, main: main(), helper: get('helper', true), backupDue: backupDue(),
+    ...ui, records: store.data.records, categories: store.data.categories, main: shown(), helper: get('helper', true), backupDue: backupDue(),
   }, {
     month: changeMonth,
+    currency: switchCurrency,
     income: openIncome,
     theme: () => { setTheme(isDark() ? 'light' : 'dark'); render(); },
     add: (kind, category) => openAmount(newDraft(kind, main(), category)),
@@ -114,10 +116,15 @@ function changeMonth(step) {
   render();
 }
 
+async function switchCurrency() {
+  if (await put('shown', shown() === 'UAH' ? 'EUR' : 'UAH')) render();
+}
+
 function openIncome() {
-  open(() => incomeScreen({ records: store.data.records, categories: store.data.categories, month: ui.month, main: main() }, {
+  open(() => incomeScreen({ records: store.data.records, categories: store.data.categories, month: ui.month, main: shown() }, {
     close,
     month: changeMonth,
+    currency: switchCurrency,
     edit: openRecord,
     add: () => openAmount(newDraft('income', main())),
   }));
@@ -268,7 +275,7 @@ function settingsView() {
     close,
     theme: (t) => { setTheme(t); render(); },
     helper: async (on) => { await put('helper', on); },
-    main: async (currency) => { await put('main', currency); render(); },
+    main: async (currency) => { await commit({ put: { settings: [{ key: 'main', value: currency }] }, remove: { settings: ['shown'] } }); render(); },
     rate: changeRate,
     rateAuto: switchRateAuto,
     categories: () => openCategories(),

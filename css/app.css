@@ -15,6 +15,7 @@ button, .orbit__ring circle { transition: transform 160ms ease-out, opacity 160m
 h1, h2, h3 { font: inherit; }
 
 .page {
+  position: relative;
   max-width: 480px; margin: 0 auto; min-height: 100dvh;
   padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) calc(140px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
@@ -26,6 +27,17 @@ h1, h2, h3 { font: inherit; }
 .month { display: flex; align-items: center; }
 .month h1 { min-width: 92px; text-align: center; font-size: 18px; font-weight: 650; line-height: 1.15; }
 .month h1 span { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+
+/* Перемикач ₴ | €: у вільному куті над колом, область дотику більша за саму кнопку */
+.money-switch { position: absolute; right: max(16px, env(safe-area-inset-right)); z-index: 1; margin-top: -8px; height: 44px; display: flex; align-items: center; }
+.money-switch span { display: flex; padding: 2px; border-radius: 17px; background: var(--key); }
+.money-switch i { width: 32px; height: 28px; display: grid; place-items: center; border-radius: 14px; font-style: normal; font-size: 15px; color: var(--muted); }
+.money-switch .on { background: var(--text); color: var(--bg); font-weight: 650; }
+@media (min-width: 360px) {
+  .top--income { position: relative; }
+  .top--income .month { position: absolute; left: 50%; transform: translateX(-50%); }
+}
+.top--income .money-switch { position: static; margin: 0 8px 0 0; }
 
 /* Коло. Відстані у % від ширини, тож пропорції однакові на всіх телефонах */
 .orbit { position: relative; width: min(100% + 32px, 410px); left: 50%; transform: translateX(-50%); aspect-ratio: 320 / 338; container-type: inline-size; }

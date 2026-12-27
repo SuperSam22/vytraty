@@ -3,7 +3,7 @@ import { icon } from '../icons.js';
 import { formatMoney } from '../money.js';
 import { monthSummary } from '../summary.js';
 import { badge } from './parts.js';
-import { monthSwitch, dayList, percent } from './records.js';
+import { monthSwitch, currencySwitch, dayList, percent } from './records.js';
 
 // Надходження одного місяця: сума, джерела й самі записи
 export function incomeScreen({ records, categories, month, main }, on) {
@@ -11,10 +11,10 @@ export function incomeScreen({ records, categories, month, main }, on) {
   const list = all.filter((r) => r.kind === 'income');
   const cat = (id) => categories.find((c) => c.id === id);
   return h('main', { className: 'page' },
-    h('header', { className: 'top' },
+    h('header', { className: 'top top--income' },
       h('button', { className: 'icon-btn', 'aria-label': 'Назад', onclick: on.close }, icon('caret-left')),
       monthSwitch(month, on.month),
-      h('span', { className: 'icon-btn' })),
+      currencySwitch(main, on.currency)),
     h('div', { className: 'income' }, h('h2', {}, 'Надходження'), h('strong', {}, formatMoney(income, main))),
     list.length === 0 && h('div', { className: 'empty' }, h('p', {}, 'У цьому місяці надходжень немає.')),
     incomeByCategory.length > 1 && h('section', { className: 'section' },

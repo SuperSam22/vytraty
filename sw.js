@@ -1,5 +1,5 @@
 // VERSION і FILES оновлює tools/update-sw.mjs. Запускай його після кожної зміни файлів.
-const VERSION = '2212b687aa0e';
+const VERSION = '93fb906e116f';
 const FILES = [
   'assets/fonts/golos-cyrillic-ext.woff2',
   'assets/fonts/golos-cyrillic.woff2',

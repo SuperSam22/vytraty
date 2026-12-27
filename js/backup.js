@@ -6,7 +6,7 @@ import { fromBase64, toBase64 } from './photos.js';
 
 export const SCHEMA = 2; // 2: додано фото
 const APP = 'vytraty-expense-tracker';
-const LOCAL = ['lastBackup', 'remindAfter', 'rateInfo']; // стосуються цього телефона, а не даних
+const LOCAL = ['lastBackup', 'remindAfter', 'rateInfo', 'shown']; // стосуються цього телефона, а не даних
 
 // Частини файлу: фото окремо, щоб не будувати один величезний рядок
 export function makeBackup(data, photos, theme, now = new Date()) {

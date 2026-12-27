@@ -1,6 +1,6 @@
 import { h } from '../dom.js';
 import { icon } from '../icons.js';
-import { formatMoney, convert } from '../money.js';
+import { SIGN, formatMoney, convert } from '../money.js';
 import { dayTitle, monthTitle } from '../dates.js';
 import { badge } from './parts.js';
 
@@ -13,6 +13,10 @@ export function monthSwitch(month, onMonth) {
     h('h1', { 'aria-live': 'polite' }, title.name, ' ', h('span', {}, title.year)),
     h('button', { className: 'icon-btn', 'aria-label': 'Наступний місяць', onclick: () => onMonth(1) }, icon('caret-right')));
 }
+
+// Лише показ: записи лишаються у своїй валюті
+export const currencySwitch = (shown, onSwitch) => h('button', { className: 'money-switch', 'aria-label': shown === 'UAH' ? 'Показати суми в євро' : 'Показати суми у гривні', onclick: onSwitch },
+  h('span', {}, Object.entries(SIGN).map(([key, sign]) => h('i', { className: key === shown ? 'on' : '' }, sign))));
 
 // Записи за днями, найновіші зверху
 export function dayList(records, { cat, main, onEdit }) {
