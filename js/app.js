@@ -4,8 +4,10 @@ import { DEFAULT_CATEGORIES, newCategory, newId, moveAndRemoveCategory } from '.
 import { shiftMonth, monthOf, today, toISO, daysBetween, shiftDay } from './dates.js';
 import { formatMoney } from './money.js';
 import { exportCsv } from './csv.js';
-import { makeBackup, readBackup } from './backup.js';
+import { makeBackup, readBackup, withPhotos } from './backup.js';
 import { saveFile } from './files.js';
+import { makePhoto, formatSize, MAX_PHOTOS } from './photos.js';
+import { photosScreen } from './ui/photos.js';
 import { watchUpdates, applyUpdate } from './update.js';
 import { setTheme, themeChoice, isDark, applyTheme, watchSystemTheme } from './theme.js';
 import { h } from './dom.js';
@@ -90,7 +92,10 @@ function homeScreen() {
     theme: () => { setTheme(isDark() ? 'light' : 'dark'); render(); },
     add: (kind, category) => openAmount(newDraft(kind, main(), category)),
     more: () => { const draft = newDraft('expense', main()); openPick(draft, 'first'); },
-    edit: (r) => openAmount(editDraft(r, store.data.categories.find((c) => c.id === r.categoryId))),
+    edit: async (r) => {
+      const photos = await store.photos(r.photos).catch(() => []);
+      if (!stack.length) openAmount(editDraft(r, store.data.categories.find((c) => c.id === r.categoryId), photos));
+    },
     filter: (id) => { ui.filter = id; render(); document.getElementById('records')?.scrollIntoView(); },
     tip: () => { ui.tip += 1; ui.saved = false; render(); },
     settings: openSettings,
@@ -115,7 +120,28 @@ function openAmount(draft) {
     close,
     pick: () => openPick(draft, draft.category ? 'change' : 'save'),
     save: () => save(draft),
+    photos: () => openPhotos(draft),
     remove: () => remove(draft.record),
+  }));
+}
+
+function openPhotos(draft) {
+  open(() => photosScreen(draft, {
+    close: () => { hideToast(); close(); },
+    remove: (photo) => { draft.photos = draft.photos.filter((p) => p !== photo); render(); },
+    // Повертає пояснення, якщо щось не додалося
+    add: async (files) => {
+      const added = [];
+      let failed = 0;
+      for (const file of files.slice(0, MAX_PHOTOS - draft.photos.length)) {
+        try { added.push(await makePhoto(file)); } catch { failed += 1; }
+      }
+      const extra = files.length > MAX_PHOTOS - draft.photos.length;
+      draft.photos = [...draft.photos, ...added];
+      if (added.length && stack.length) render();
+      if (failed) toast(added.length ? 'Частину фото не вдалося відкрити' : 'Не вдалося відкрити це фото. Спробуй інше.');
+      else if (extra) toast(`Додано лише перші: до запису можна не більше ${MAX_PHOTOS} фото`);
+    },
   }));
 }
 
@@ -141,11 +167,17 @@ async function save(draft) {
       const value = await askRate(null, 'Щоб порахувати цей запис у підсумках, вкажи курс. Він збережеться разом із записом.');
       if (!value || !await commit(setRate(store.data, value))) return;
     }
-    const record = {
+    const kept = new Set(draft.photos.map((p) => p.id));
+    const before = new Set(old?.photos ?? []);
+    const record = withPhotos({
       ...old, id: old?.id ?? newId(), created: old?.created ?? Date.now(), rate: old?.rate ?? rate(),
       kind: draft.kind, categoryId: draft.category.id, note: draft.note.trim(), amount: draftAmount(draft), currency: draft.currency, date: draft.date,
+    }, [...kept]);
+    const change = {
+      put: { records: [record], photos: draft.photos.filter((p) => !before.has(p.id)) },
+      remove: { photos: [...before].filter((id) => !kept.has(id)) },
     };
-    if (!await commit({ put: { records: [record] } })) return;
+    if (!await commit(change)) return;
     ui.month = monthOf(record.date);
     if (!old) { ui.filter = null; ui.tip = 0; ui.homeScroll = 0; }
     ui.saved = !old;
@@ -156,10 +188,11 @@ async function save(draft) {
 }
 
 async function remove(record) {
+  const photos = await store.photos(record.photos).catch(() => []); // для «Скасувати»
   if (!await commit(removeRecord(store.data, record))) return;
   ui.saved = false;
   await goHome();
-  toast('Запис видалено', { label: 'Скасувати', run: async () => { if (await commit(restoreRecord(store.data, record))) render(); } });
+  toast('Запис видалено', { label: 'Скасувати', run: async () => { if (await commit(restoreRecord(store.data, record, photos))) render(); } });
 }
 
 async function changeRate() {
@@ -174,6 +207,7 @@ async function changeRate() {
 function openSettings() {
   open(() => settingsScreen({
     theme: themeChoice(), main: main(), rate: rate(), helper: get('helper', true), lastBackup: get('lastBackup'), persisted: ui.persisted, count: store.data.records.length,
+    photos: store.data.records.reduce((n, r) => n + (r.photos?.length ?? 0), 0),
   }, {
     close,
     theme: (t) => { setTheme(t); render(); },
@@ -184,7 +218,7 @@ function openSettings() {
     import: openImport,
     csv: async () => {
       if (!store.data.records.length) { toast('Записів ще немає'); return; }
-      await saveFile(`vytraty-${today()}.csv`, exportCsv(store.data.records, store.data.categories), 'text/csv');
+      await saveFile(`vytraty-${today()}.csv`, [exportCsv(store.data.records, store.data.categories)], 'text/csv');
     },
     backup,
     restore,
@@ -192,7 +226,17 @@ function openSettings() {
 }
 
 async function backup() {
-  if (!await saveFile(`vytraty-backup-${today()}.json`, makeBackup(store.data, themeChoice()), 'application/json')) return;
+  const ids = store.data.records.flatMap((r) => r.photos ?? []);
+  let parts;
+  if (ids.length) toast('Готую копію…');
+  try { parts = makeBackup(store.data, await store.photos(ids), themeChoice()); } catch { toast('Не вдалося підготувати копію'); return; }
+  if (ids.length) {
+    hideToast();
+    // «Поділитися» на iPhone працює лише одразу після дотику, тому після підготовки потрібна кнопка
+    const size = formatSize(new Blob(parts).size);
+    if (!await dialog({ title: 'Копія готова', action: 'Зберегти файл', content: [h('p', {}, `Записів: ${store.data.records.length}, фото: ${ids.length}. Розмір файлу ${size}.`)] })) return;
+  }
+  if (!await saveFile(`vytraty-backup-${today()}.json`, parts, 'application/json')) return;
   if (await put('lastBackup', today())) { render(); toast('Резервну копію створено'); }
 }
 
@@ -204,12 +248,12 @@ async function restore(file) {
   }
   const yes = await dialog({
     title: 'Відновити з копії?', action: 'Замінити дані', danger: true,
-    content: [h('p', {}, `У копії записів: ${copy.data.records.length}. Зараз у застосунку: ${store.data.records.length}.`), h('p', {}, 'Усі поточні дані буде замінено. Скасувати це не можна.')],
+    content: [h('p', {}, `У копії записів: ${copy.data.records.length}${copy.photos.length ? `, фото: ${copy.photos.length}` : ''}. Зараз у застосунку: ${store.data.records.length}.`), h('p', {}, 'Усі поточні дані, разом із фото, буде замінено. Скасувати це не можна.')],
   });
   if (!yes) return;
   // Файл, з якого відновлено, і є свіжою копією цих даних
   const settings = [...copy.data.settings, { key: 'lastBackup', value: today() }];
-  if (!await commit({ replaceAll: true, put: { ...copy.data, settings } })) return;
+  if (!await commit({ replaceAll: true, put: { ...copy.data, settings, photos: copy.photos } })) return;
   setTheme(copy.theme);
   Object.assign(ui, { month: monthOf(today()), filter: null, tip: 0, saved: false, homeScroll: 0 });
   await goHome();

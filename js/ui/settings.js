@@ -4,7 +4,7 @@ import { formatRate } from '../money.js';
 import { dayTitle } from '../dates.js';
 import { header, segmented } from './parts.js';
 
-export function settingsScreen({ theme, main, rate, helper, lastBackup, persisted, count }, on) {
+export function settingsScreen({ theme, main, rate, helper, lastBackup, persisted, count, photos }, on) {
   const row = (title, note, onclick, end = icon('caret-right', 18)) => h('button', { className: 'row', onclick },
     h('span', { className: 'row__main' }, h('span', {}, title), note && h('small', {}, note)), end);
   const group = (title, ...rows) => h('section', { className: 'section' }, h('div', { className: 'section__head' }, h('h2', {}, title)), h('div', { className: 'card' }, rows));
@@ -23,7 +23,7 @@ export function settingsScreen({ theme, main, rate, helper, lastBackup, persiste
     group('Дані',
       row('Імпорт із CSV', 'Monefy та інші таблиці', on.import),
       row('Експорт у CSV', count ? 'Усі записи для Excel чи Google Таблиць' : 'Записів ще немає', on.csv),
-      row('Резервна копія', lastBackup ? `Остання: ${dayTitle(lastBackup).toLowerCase()}` : 'Копії ще не було', on.backup),
+      row('Резервна копія', `${lastBackup ? `Остання: ${dayTitle(lastBackup).toLowerCase()}` : 'Копії ще не було'}${photos ? `. Разом із фото: ${photos}` : ''}`, on.backup),
       row('Відновити з копії', 'Замінить поточні дані', () => file.click())),
     file,
     h('p', { className: 'hint' }, 'Усі записи є лише на цьому телефоні. ',

@@ -2,7 +2,7 @@ import { openStore } from '../js/db.js';
 import { DEFAULT_CATEGORIES } from '../js/categories.js';
 import { parseCsv, MONEFY_MAPPING } from '../js/csv.js';
 import { planImport, buildImport } from '../js/import.js';
-import { removeRecord, setRate } from '../js/changes.js';
+import { removeRecord, restoreRecord, setRate } from '../js/changes.js';
 import { makeBackup, readBackup } from '../js/backup.js';
 import { monefyCsv, ROWS } from './fixtures.js';
 
@@ -52,7 +52,7 @@ await test('збій посеред імпорту нічого не запис�
 await test('копія відновлюється, пошкоджена не псує даних', async (store) => {
   await load(store);
   const before = sorted(store.data);
-  const text = makeBackup(store.data, 'dark');
+  const text = makeBackup(store.data, [], 'dark').join('');
   let error = null;
   try { await store.commit({ replaceAll: true, put: readBackup(text.replace('"UAH"', '"XXX"')).data }); } catch (e) { error = e; }
   equal(Boolean(error), true);
@@ -62,6 +62,44 @@ await test('копія відновлюється, пошкоджена не п�
   await store.commit({ replaceAll: true, put: readBackup(text).data });
   await same(store);
   equal(sorted(store.data), before);
+});
+const photo = (id) => ({ id, type: 'image/jpeg', bytes: new Uint8Array([0xFF, 0xD8, 7]).buffer });
+await test('фото: запис, видалення, «Скасувати», відновлення копії', async (store) => {
+  await load(store);
+  const record = { ...store.data.records[0], photos: ['a', 'b'] };
+  await store.commit({ put: { records: [record], photos: [photo('a'), photo('b')] } });
+  const text = makeBackup(store.data, await store.photos(['a', 'b']), 'light').join('');
+  const kept = await store.photos(record.photos);
+  equal(kept.map((p) => p.id), ['a', 'b']);
+  await store.commit(removeRecord(store.data, record));
+  equal((await store.photos(['a', 'b'])).length, 0);
+  await store.commit(restoreRecord(store.data, record, kept));
+  equal([...new Uint8Array((await store.photos(['b']))[0].bytes)], [255, 216, 7]);
+  await store.commit({ put: { photos: [photo('зайве')] } });
+  const copy = readBackup(text);
+  await store.commit({ replaceAll: true, put: { ...copy.data, photos: copy.photos } });
+  equal((await store.photos(['a', 'b', 'зайве'])).length, 2);
+  await same(store);
+});
+await test('база першої версії оновлюється без втрат', async (store) => {
+  store.db.close();
+  await new Promise((resolve) => { indexedDB.deleteDatabase(NAME).onsuccess = resolve; });
+  const old = await new Promise((resolve) => {
+    const r = indexedDB.open(NAME, 1);
+    r.onupgradeneeded = () => { for (const [s, k] of Object.entries({ records: 'id', categories: 'id', settings: 'key', deletedImports: 'key' })) r.result.createObjectStore(s, { keyPath: k }); };
+    r.onsuccess = () => resolve(r.result);
+  });
+  const tx = old.transaction(['records', 'settings'], 'readwrite');
+  tx.objectStore('records').put({ id: 'r1', amount: 100 });
+  tx.objectStore('settings').put({ key: 'rate', value: 5 });
+  await new Promise((resolve) => { tx.oncomplete = resolve; });
+  old.close();
+  const next = await openStore(NAME);
+  equal(next.data.records, [{ id: 'r1', amount: 100 }]);
+  equal(next.data.settings, [{ key: 'rate', value: 5 }]);
+  await next.commit({ put: { photos: [photo('x')] } });
+  equal((await next.photos(['x'])).length, 1);
+  next.db.close();
 });
 indexedDB.deleteDatabase(NAME);
 document.getElementById('sum').textContent = failed ? `Помилок: ${failed}` : 'Усі тести пройшли';

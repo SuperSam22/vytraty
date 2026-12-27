@@ -112,7 +112,13 @@ button.row:active { transform: none; background: var(--key); }
 .add__currency .seg button { font-size: 20px; }
 .text { flex: 1; width: 100%; min-width: 0; height: 50px; padding: 0 16px; border: 1px solid var(--line); border-radius: 25px; background: var(--card); }
 .text::placeholder { color: var(--muted); opacity: 1; }
-.chip { align-self: center; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 16px 4px 5px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 25px; background: var(--card); }
+.chips { display: flex; justify-content: center; gap: 10px; margin-bottom: 14px; }
+.chip { min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 16px 4px 5px; border: 1px solid var(--line); border-radius: 25px; background: var(--card); }
+.chip--photo { padding: 4px 16px; }
+.chip--round { width: 50px; padding: 0; justify-content: center; }
+.chip--thumb { position: relative; width: 50px; padding: 0; border-radius: 14px; overflow: hidden; flex: none; }
+.chip--thumb img { width: 100%; height: 48px; object-fit: cover; display: block; }
+.chip--thumb b { position: absolute; right: 0; bottom: 0; min-width: 22px; padding: 1px 6px; border-radius: 10px 0 0 0; background: var(--text); color: var(--bg); font-size: 13px; }
 .chip .badge { width: 38px; height: 38px; }
 .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
 .keys button { height: clamp(50px, 8.4dvh, 66px); border-radius: 16px; background: var(--key); font-size: 26px; font-weight: 500; display: grid; place-items: center; }
@@ -122,6 +128,17 @@ button.row:active { transform: none; background: var(--key); }
 .pick button { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; line-height: 16px; min-width: 0; }
 .pick .badge { width: 54px; height: 54px; }
 @media (max-width: 359px) { .pick button { font-size: 12px; } }
+
+/* Фото */
+.photo { position: relative; margin-bottom: 12px; }
+.photo img { width: 100%; min-height: 80px; display: block; border-radius: 16px; background: var(--key); }
+.photo__remove { position: absolute; top: 10px; right: 10px; background: var(--card); color: var(--danger); }
+.photos__add { display: grid; gap: 10px; }
+.photos__add .btn { margin: 0; }
+.btn.btn--icon { display: flex; justify-content: center; gap: 10px; }
+.photos[aria-busy='true'] .photos__add { opacity: .5; pointer-events: none; }
+.row__note { display: flex; align-items: center; gap: 8px; }
+.row__photo { display: inline-flex; align-items: center; gap: 3px; }
 
 /* Налаштування, категорії, імпорт */
 .page--plain { padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: calc(24px + env(safe-area-inset-bottom)); }

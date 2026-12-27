@@ -1,5 +1,5 @@
 // VERSION і FILES оновлює tools/update-sw.mjs. Запускай його після кожної зміни файлів.
-const VERSION = 'bc160321a8d7';
+const VERSION = '085e125c1495';
 const FILES = [
   'assets/fonts/golos-cyrillic-ext.woff2',
   'assets/fonts/golos-cyrillic.woff2',
@@ -25,6 +25,7 @@ const FILES = [
   'js/icons.js',
   'js/import.js',
   'js/money.js',
+  'js/photos.js',
   'js/summary.js',
   'js/theme.js',
   'js/ui/add.js',
@@ -33,6 +34,7 @@ const FILES = [
   'js/ui/home.js',
   'js/ui/import.js',
   'js/ui/parts.js',
+  'js/ui/photos.js',
   'js/ui/ring.js',
   'js/ui/settings.js',
   'js/update.js',

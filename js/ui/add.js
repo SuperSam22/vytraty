@@ -2,16 +2,17 @@ import { h } from '../dom.js';
 import { icon } from '../icons.js';
 import { SIGN, parseMinor, formatNumber, formatMoney, formatRate, convert } from '../money.js';
 import { today, shiftDay, dayTitle } from '../dates.js';
+import { photoImage } from '../photos.js';
 import { badge, segmented } from './parts.js';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'del'];
 const TITLES = { expense: 'Витрата', income: 'Надходження' };
 
 // record є лише під час редагування
-export const newDraft = (kind, currency, category = null) => ({ kind, category, text: '', currency, note: '', date: today(), record: null });
+export const newDraft = (kind, currency, category = null) => ({ kind, category, text: '', currency, note: '', date: today(), photos: [], record: null });
 
-export const editDraft = (record, category) => ({
-  kind: record.kind, category, text: minorToText(record.amount), currency: record.currency, note: record.note, date: record.date, record,
+export const editDraft = (record, category, photos) => ({
+  kind: record.kind, category, text: minorToText(record.amount), currency: record.currency, note: record.note, date: record.date, photos, record,
 });
 
 const minorToText = (minor) => `${Math.floor(minor / 100)}${minor % 100 ? `,${String(minor % 100).padStart(2, '0')}` : ''}`;
@@ -65,11 +66,18 @@ export function amountScreen(draft, { main, rate }, on) {
     h('label', { className: 'date' }, icon('calendar-blank', 18), dateText,
       h('input', { type: 'date', value: draft.date, min: '1900-01-01', max: '2999-12-31', 'aria-label': 'Дата', onclick: (e) => { try { e.target.showPicker(); } catch { /* відкриється сам */ } }, onchange: (e) => { if (e.target.value) draft.date = e.target.value; dateText.textContent = dateLabel(draft.date); } }))),
   amount,
-  draft.category && h('button', { className: 'chip', 'aria-label': `Категорія ${draft.category.name}. Змінити`, onclick: on.pick }, badge(draft.category), h('span', { className: 'cut' }, draft.category.name), icon('caret-down', 18)),
+  h('div', { className: 'chips' }, draft.category && h('button', { className: 'chip', 'aria-label': `Категорія ${draft.category.name}. Змінити`, onclick: on.pick }, badge(draft.category), h('span', { className: 'cut' }, draft.category.name), icon('caret-down', 18)), photoButton(draft, on.photos)),
   h('div', { className: 'add__fields' }, currency,
     h('input', { className: 'text', type: 'text', value: draft.note, placeholder: 'Опис', 'aria-label': 'Опис', maxLength: 500, enterKeyHint: 'done', oninput: (e) => { draft.note = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } })),
   h('div', { className: 'keys' }, KEYS.map((k) => h('button', { 'aria-label': k === 'del' ? 'Стерти' : k === ',' ? 'Кома' : k, onclick: () => press(k) }, k === 'del' ? icon('backspace', 26) : k))),
   submit);
+}
+
+function photoButton({ photos, category }, onclick) {
+  if (!photos.length) {
+    return h('button', { className: `chip chip--photo${category ? ' chip--round' : ''}`, 'aria-label': 'Додати фото', onclick }, icon('camera', 22), !category && 'Додати фото');
+  }
+  return h('button', { className: 'chip chip--thumb', 'aria-label': `Переглянути фото, усього ${photos.length}`, onclick }, photoImage(photos[0], ''), photos.length > 1 && h('b', {}, photos.length));
 }
 
 export function pickScreen(draft, { categories, saves }, on) {

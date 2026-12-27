@@ -6,6 +6,7 @@ import { emptyData, applyChange, removeRecord, restoreRecord, setRate } from '..
 import { DEFAULT_CATEGORIES, moveAndRemoveCategory } from '../js/categories.js';
 import { monthSummary } from '../js/summary.js';
 import { makeBackup, readBackup } from '../js/backup.js';
+import { photoSize } from '../js/photos.js';
 import { monefyCsv, ROWS, COFFEE } from './fixtures.js';
 
 const start = () => ({ ...emptyData(), categories: DEFAULT_CATEGORIES });
@@ -73,22 +74,49 @@ test('6. Копія й відновлення повертають ті самі
   let data = load(start(), monefyCsv(...ROWS), 485000);
   data = applyChange(data, removeRecord(data, data.records[0]));
   data = applyChange(data, { put: { settings: [{ key: 'main', value: 'EUR' }, { key: 'rate', value: 485000 }, { key: 'helper', value: false }] } });
-  const copy = readBackup(makeBackup(data, 'dark'));
+  const copy = readBackup(makeBackup(data, [], 'dark').join(''));
   assert.equal(copy.theme, 'dark');
   assert.deepEqual(copy.data, data);
   assert.equal(plan(copy.data, monefyCsv(...ROWS)).fresh.length, 0);
 });
 test('7. Пошкоджена копія відхиляється', () => {
-  const good = JSON.parse(makeBackup(load(start(), monefyCsv(...ROWS)), 'light'));
+  const good = JSON.parse(makeBackup(load(start(), monefyCsv(...ROWS)), [], 'light').join(''));
   const broken = (change) => { const x = structuredClone(good); change(x); return JSON.stringify(x); };
   const bad = [
-    '', '{', 'null', '{"app":"other"}', makeBackup(start(), 'light').slice(0, -30),
+    '', '{', 'null', '{"app":"other"}', makeBackup(start(), [], 'light').join('').slice(0, -30),
     broken((x) => { x.records[0].amount = 1.5; }), broken((x) => { x.records[0].date = '2026-02-31'; }),
     broken((x) => { x.records[0].categoryId = 'none'; }), broken((x) => { x.records[1].id = x.records[0].id; }),
     broken((x) => { x.records[0].currency = 'toString'; }), broken((x) => { x.schema = 99; }), broken((x) => { delete x.categories; }),
     broken((x) => { x.categories[0].color = 'red;'; }), broken((x) => { x.settings.push({ key: 'rate', value: -1 }); }),
   ];
   for (const text of bad) assert.throws(() => readBackup(text), Error, text.slice(0, 80));
+});
+test('фото: копія, перевірка файлу, стара версія копії', () => {
+  const photo = (id, n) => ({ id, type: 'image/jpeg', bytes: new Uint8Array([0xFF, 0xD8, n, 0, 255]).buffer });
+  let data = load(start(), monefyCsv(...ROWS));
+  data = applyChange(data, { put: { records: [{ ...data.records[0], photos: ['p1', 'p2'] }] } });
+  const parts = makeBackup(data, [photo('p1', 1), photo('p2', 2)], 'light').join('');
+  const copy = readBackup(parts);
+  assert.deepEqual(copy.data, data);
+  assert.deepEqual(copy.photos.map((p) => [p.id, ...new Uint8Array(p.bytes)]), [['p1', 255, 216, 1, 0, 255], ['p2', 255, 216, 2, 0, 255]]);
+  // Якщо фото зникло з бази, копія все одно читається
+  assert.deepEqual(readBackup(makeBackup(data, [photo('p2', 2)], 'light').join('')).data.records[0].photos, ['p2']);
+  assert.equal(readBackup(makeBackup(data, [], 'light').join('')).data.records[0].photos, undefined);
+  const broken = (change) => { const x = JSON.parse(parts); change(x); return JSON.stringify(x); };
+  for (const bad of [
+    broken((x) => { x.photos.pop(); }), broken((x) => { delete x.photos; }), broken((x) => { x.photos[0].data = '***'; }),
+    broken((x) => { x.photos[0].data = 'AAAA'; }), broken((x) => { x.photos[0].type = 'text/html'; }), broken((x) => { x.records[1].photos = ['p1']; }),
+    broken((x) => { x.photos.push({ ...x.photos[0], id: 'p3' }); }),
+  ]) assert.throws(() => readBackup(bad), /копі/i);
+  const old = JSON.parse(makeBackup(load(start(), monefyCsv(...ROWS)), [], 'light').join(''));
+  delete old.photos;
+  assert.equal(readBackup(JSON.stringify({ ...old, schema: 1 })).data.records.length, 6);
+});
+test('розмір фото: довгий чек лишається читабельним', () => {
+  assert.deepEqual(photoSize(800, 600), [800, 600]);
+  const [w, h] = photoSize(4032, 3024);
+  assert.ok(w * h <= 2.21e6 && Math.abs(w / h - 4 / 3) < 0.01);
+  assert.ok(photoSize(1500, 6000)[0] >= 740);
 });
 test('помилкові рядки мають номер і причину', () => {
   const p = plan(start(), monefyCsv('31.02.2026,Cash,Food,-1,UAH,-1,UAH,', '01.12.2026,Cash,Food,abc,UAH,1,UAH,', '01.12.2026,Cash,Food,-5,USD,-200,UAH,', '01.12.2026,Cash,Food,0,UAH,0,UAH,', '01.12.2026,Cash'));

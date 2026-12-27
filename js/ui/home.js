@@ -85,7 +85,7 @@ export function home(state, on) {
     const income = r.kind === 'income';
     const inMain = r.currency !== main ? convert(r.amount, r.currency, main, r.rate) : null;
     return h('button', { className: 'row', onclick: () => on.edit(r) }, badge(c),
-      h('span', { className: 'row__main' }, h('span', { className: 'row__title' }, r.note || c.name), r.note && h('small', {}, c.name)),
+      h('span', { className: 'row__main' }, h('span', { className: 'row__title' }, r.note || c.name), (r.note || r.photos) && h('small', { className: 'row__note' }, r.note && h('span', {}, c.name), r.photos && h('span', { className: 'row__photo', role: 'img', 'aria-label': `Фото: ${r.photos.length}` }, icon('image', 16), r.photos.length > 1 && r.photos.length))),
       h('span', { className: 'row__end' },
         h('b', { className: income ? 'in' : '' }, (income ? '+' : '−') + formatMoney(r.amount, r.currency)),
         inMain != null && h('small', {}, formatMoney(inMain, main))));
