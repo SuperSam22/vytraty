@@ -6,7 +6,7 @@ import { fromBase64, toBase64 } from './photos.js';
 
 export const SCHEMA = 2; // 2: додано фото
 const APP = 'vytraty-expense-tracker';
-const LOCAL = ['lastBackup', 'remindAfter']; // стосуються цього телефона, а не даних
+const LOCAL = ['lastBackup', 'remindAfter', 'rateInfo']; // стосуються цього телефона, а не даних
 
 // Частини файлу: фото окремо, щоб не будувати один величезний рядок
 export function makeBackup(data, photos, theme, now = new Date()) {
@@ -27,7 +27,7 @@ export function withPhotos(record, ids) {
 const text = (v, max) => typeof v === 'string' && v.length <= max;
 const positive = (v) => Number.isSafeInteger(v) && v > 0;
 const kind = (v) => v === 'expense' || v === 'income';
-const SETTINGS = { main: (v) => Object.hasOwn(SIGN, v), rate: positive, helper: (v) => typeof v === 'boolean' };
+const SETTINGS = { main: (v) => Object.hasOwn(SIGN, v), rate: positive, rateAuto: (v) => typeof v === 'boolean', helper: (v) => typeof v === 'boolean' };
 
 function check(ok, message) { if (!ok) throw new Error(message); }
 

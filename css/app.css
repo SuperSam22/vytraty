@@ -46,9 +46,14 @@ h1, h2, h3 { font: inherit; }
 
 /* Залишок */
 .totals { display: grid; grid-template-columns: 1fr 1fr; margin: 10px 0 18px; text-align: center; }
-.totals div + div { border-left: 1px solid var(--line); }
-.totals dt { font-size: 14px; color: var(--muted); }
-.totals dd { margin: 0; font-size: clamp(18px, 5.6vw, 23px); font-weight: 650; white-space: nowrap; }
+.totals > * + * { border-left: 1px solid var(--line); }
+.totals button { min-height: 48px; }
+.totals span { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 14px; color: var(--muted); }
+.totals b { display: block; font-size: clamp(18px, 5.6vw, 23px); font-weight: 650; white-space: nowrap; }
+
+.income { margin: 14px 0 6px; text-align: center; }
+.income h2 { font-size: 15px; color: var(--muted); }
+.income strong { font-size: clamp(30px, 10vw, 42px); font-weight: 650; line-height: 1.2; color: var(--plus-fg); white-space: nowrap; }
 
 /* Помічник */
 .helper { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; }

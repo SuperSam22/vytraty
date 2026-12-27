@@ -8,17 +8,15 @@ export function monthSummary(records, month, main) {
   let expense = 0;
   let income = 0;
   let missing = 0; // записи без курсу, яких немає в підсумку
-  const sums = new Map();
+  const sums = { expense: new Map(), income: new Map() };
   for (const r of list) {
     const value = convert(r.amount, r.currency, main, r.rate);
     if (value === null) { missing += 1; continue; }
-    if (r.kind === 'income') { income += value; continue; }
-    expense += value;
-    sums.set(r.categoryId, (sums.get(r.categoryId) ?? 0) + value);
+    if (r.kind === 'income') income += value; else expense += value;
+    sums[r.kind].set(r.categoryId, (sums[r.kind].get(r.categoryId) ?? 0) + value);
   }
-  const byCategory = [...sums].map(([id, sum]) => ({ id, sum, share: expense ? sum / expense : 0 }))
-    .sort((a, b) => b.sum - a.sum);
-  return { records: list, expense, income, balance: income - expense, missing, byCategory };
+  const shares = (map, total) => [...map].map(([id, sum]) => ({ id, sum, share: total ? sum / total : 0 })).sort((a, b) => b.sum - a.sum);
+  return { records: list, expense, income, balance: income - expense, missing, byCategory: shares(sums.expense, expense), incomeByCategory: shares(sums.income, income) };
 }
 
 // Дрібні категорії зливаються в «Інше» (id: null)

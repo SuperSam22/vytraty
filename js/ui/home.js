@@ -1,34 +1,28 @@
 import { h } from '../dom.js';
 import { icon } from '../icons.js';
-import { formatMoney, convert } from '../money.js';
-import { dayTitle, monthTitle } from '../dates.js';
+import { formatMoney } from '../money.js';
 import { monthSummary } from '../summary.js';
 import { isDark } from '../theme.js';
 import { orbit } from './ring.js';
 import { helper } from './helper.js';
 import { helperTips } from '../helper.js';
 import { badge } from './parts.js';
-
-const percent = (share) => (share > 0 && share < 0.01 ? '<1 %' : `${Math.round(share * 100)} %`);
+import { monthSwitch, dayList, percent } from './records.js';
 
 export function home(state, on) {
   const { records, categories, month, main, filter } = state;
   const summary = monthSummary(records, month, main);
   const cat = (id) => categories.find((c) => c.id === id);
   const colorOf = (id) => (id ? `--c-${cat(id).color}` : '--other');
-  const title = monthTitle(month);
 
   const top = h('header', { className: 'top' },
     h('button', { className: 'icon-btn', 'aria-label': 'Налаштування', onclick: on.settings }, icon('gear-six')),
-    h('div', { className: 'month' },
-      h('button', { className: 'icon-btn', 'aria-label': 'Попередній місяць', onclick: () => on.month(-1) }, icon('caret-left')),
-      h('h1', { 'aria-live': 'polite' }, title.name, ' ', h('span', {}, title.year)),
-      h('button', { className: 'icon-btn', 'aria-label': 'Наступний місяць', onclick: () => on.month(1) }, icon('caret-right'))),
+    monthSwitch(month, on.month),
     h('button', { className: 'icon-btn', 'aria-label': isDark() ? 'Увімкнути світлу тему' : 'Увімкнути темну тему', onclick: on.theme }, icon(isDark() ? 'sun' : 'moon')));
 
-  const totals = h('dl', { className: 'totals' },
-    h('div', {}, h('dt', {}, 'Залишок'), h('dd', {}, formatMoney(summary.balance, main))),
-    h('div', {}, h('dt', {}, 'Надходження'), h('dd', {}, formatMoney(summary.income, main))));
+  const totals = h('div', { className: 'totals' },
+    h('div', {}, h('span', {}, 'Залишок'), h('b', {}, formatMoney(summary.balance, main))),
+    h('button', { onclick: on.income }, h('span', {}, 'Надходження', icon('caret-right', 14)), h('b', {}, formatMoney(summary.income, main))));
 
   const categoryList = summary.byCategory.length > 0 && h('section', { className: 'section' },
     h('div', { className: 'section__head' }, h('h2', {}, 'Категорії')),
@@ -66,38 +60,14 @@ export function home(state, on) {
   }
 
   function recordList() {
-    const list = summary.records.filter((r) => !filter || r.categoryId === filter)
-      .sort((a, b) => b.date.localeCompare(a.date) || b.created - a.created);
-    const days = groupByDate(list);
+    const list = summary.records.filter((r) => !filter || r.categoryId === filter);
     return h('section', { className: 'section', id: 'records' },
       h('div', { className: 'section__head' },
         h('h2', {}, filter ? `Записи: ${cat(filter).name}` : 'Записи'),
         filter && h('button', { className: 'link', onclick: () => on.filter(null) }, 'Показати всі')),
       list.length === 0 && h('div', { className: 'empty' }, h('p', {}, 'У цьому місяці записів немає.')),
-      [...days].map(([date, items]) => [
-        h('h3', { className: 'day' }, dayTitle(date)),
-        h('div', { className: 'card' }, items.map(recordRow)),
-      ]));
+      dayList(list, { cat, main, onEdit: on.edit }));
   }
-
-  function recordRow(r) {
-    const c = cat(r.categoryId);
-    const income = r.kind === 'income';
-    const inMain = r.currency !== main ? convert(r.amount, r.currency, main, r.rate) : null;
-    return h('button', { className: 'row', onclick: () => on.edit(r) }, badge(c),
-      h('span', { className: 'row__main' }, h('span', { className: 'row__title' }, r.note || c.name), (r.note || r.photos) && h('small', { className: 'row__note' }, r.note && h('span', {}, c.name), r.photos && h('span', { className: 'row__photo', role: 'img', 'aria-label': `Фото: ${r.photos.length}` }, icon('image', 16), r.photos.length > 1 && r.photos.length))),
-      h('span', { className: 'row__end' },
-        h('b', { className: income ? 'in' : '' }, (income ? '+' : '−') + formatMoney(r.amount, r.currency)),
-        inMain != null && h('small', {}, formatMoney(inMain, main))));
-  }
-}
-
-function groupByDate(list) {
-  const map = new Map();
-  for (const r of list) {
-    if (map.has(r.date)) map.get(r.date).push(r); else map.set(r.date, [r]);
-  }
-  return map;
 }
 
 function emptyState(on) {

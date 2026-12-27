@@ -38,9 +38,9 @@ export function restoreRecord(data, record, photos = []) {
 const deletedCount = (data, key) => data.deletedImports.find((x) => x.key === key)?.count ?? 0;
 
 // Новий курс не чіпає записів, у яких курс уже є
-export const setRate = (data, rate) => ({
+export const setRate = (data, rate, settings = []) => ({
   put: {
-    settings: [{ key: 'rate', value: rate }],
+    settings: [{ key: 'rate', value: rate }, ...settings],
     records: data.records.filter((r) => !r.rate).map((r) => ({ ...r, rate })),
   },
 });

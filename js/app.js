@@ -5,6 +5,7 @@ import { shiftMonth, monthOf, today, toISO, daysBetween, shiftDay } from './date
 import { formatMoney } from './money.js';
 import { exportCsv } from './csv.js';
 import { makeBackup, readBackup, withPhotos } from './backup.js';
+import { fetchRate } from './rate.js';
 import { saveFile } from './files.js';
 import { makePhoto, formatSize, MAX_PHOTOS } from './photos.js';
 import { photosScreen } from './ui/photos.js';
@@ -13,6 +14,7 @@ import { setTheme, themeChoice, isDark, applyTheme, watchSystemTheme } from './t
 import { h } from './dom.js';
 import { home } from './ui/home.js';
 import { amountScreen, pickScreen, newDraft, editDraft, draftAmount } from './ui/add.js';
+import { incomeScreen } from './ui/income.js';
 import { settingsScreen } from './ui/settings.js';
 import { categoriesScreen, categoryScreen } from './ui/categories.js';
 import { importScreen } from './ui/import.js';
@@ -28,6 +30,7 @@ let store;
 const get = (key, fallback) => setting(store.data, key, fallback);
 const main = () => get('main', 'UAH');
 const rate = () => get('rate');
+const rateAuto = () => get('rateAuto', true);
 const put = (key, value) => commit({ put: { settings: [{ key, value }] } });
 
 // --- Збереження ---
@@ -69,10 +72,11 @@ function open(screen) {
 
 const close = () => history.back();
 
-const goHome = () => new Promise((resolve) => {
-  if (!stack.length) { render(); resolve(); return; }
+// Закриває екрани, доки не залишиться depth; 0 — головний
+const goHome = (depth = 0) => new Promise((resolve) => {
+  if (stack.length <= depth) { render(); resolve(); return; }
   addEventListener('popstate', () => resolve(), { once: true });
-  history.go(-stack.length);
+  history.go(depth - stack.length);
 });
 
 addEventListener('popstate', (e) => {
@@ -88,14 +92,12 @@ function homeScreen() {
   return home({
     ...ui, records: store.data.records, categories: store.data.categories, main: main(), helper: get('helper', true), backupDue: backupDue(),
   }, {
-    month: (step) => { ui.month = shiftMonth(ui.month, step); ui.filter = null; ui.tip = 0; ui.saved = false; render(); },
+    month: changeMonth,
+    income: openIncome,
     theme: () => { setTheme(isDark() ? 'light' : 'dark'); render(); },
     add: (kind, category) => openAmount(newDraft(kind, main(), category)),
-    more: () => { const draft = newDraft('expense', main()); openPick(draft, 'first'); },
-    edit: async (r) => {
-      const photos = await store.photos(r.photos).catch(() => []);
-      if (!stack.length) openAmount(editDraft(r, store.data.categories.find((c) => c.id === r.categoryId), photos));
-    },
+    more: () => { const draft = { ...newDraft('expense', main()), from: 0 }; openPick(draft, 'first'); },
+    edit: openRecord,
     filter: (id) => { ui.filter = id; render(); document.getElementById('records')?.scrollIntoView(); },
     tip: () => { ui.tip += 1; ui.saved = false; render(); },
     settings: openSettings,
@@ -107,6 +109,26 @@ function homeScreen() {
   });
 }
 
+function changeMonth(step) {
+  Object.assign(ui, { month: shiftMonth(ui.month, step), filter: null, tip: 0, saved: false });
+  render();
+}
+
+function openIncome() {
+  open(() => incomeScreen({ records: store.data.records, categories: store.data.categories, month: ui.month, main: main() }, {
+    close,
+    month: changeMonth,
+    edit: openRecord,
+    add: () => openAmount(newDraft('income', main())),
+  }));
+}
+
+async function openRecord(r) {
+  const depth = stack.length;
+  const photos = await store.photos(r.photos).catch(() => []);
+  if (stack.length === depth) openAmount(editDraft(r, store.data.categories.find((c) => c.id === r.categoryId), photos));
+}
+
 function backupDue() {
   if (!store.data.records.length || get('remindAfter', '') > today()) return false;
   const last = get('lastBackup') ?? toISO(new Date(store.data.records.reduce((min, r) => Math.min(min, r.created), Infinity)));
@@ -116,12 +138,13 @@ function backupDue() {
 // --- Додавання й редагування ---
 
 function openAmount(draft) {
+  draft.from ??= stack.length; // куди повернутися після збереження
   open(() => amountScreen(draft, { main: main(), rate: rate() }, {
     close,
     pick: () => openPick(draft, draft.category ? 'change' : 'save'),
     save: () => save(draft),
     photos: () => openPhotos(draft),
-    remove: () => remove(draft.record),
+    remove: () => remove(draft),
   }));
 }
 
@@ -163,7 +186,9 @@ async function save(draft) {
   saving = true;
   try {
     const old = draft.record;
-    if (draft.currency !== main() && !(old?.rate ?? rate())) {
+    const needsRate = () => draft.currency !== main() && !(old?.rate ?? rate());
+    if (needsRate()) await refreshRate(3000);
+    if (needsRate()) {
       const value = await askRate(null, 'Щоб порахувати цей запис у підсумках, вкажи курс. Він збережеться разом із записом.');
       if (!value || !await commit(setRate(store.data, value))) return;
     }
@@ -181,32 +206,63 @@ async function save(draft) {
     ui.month = monthOf(record.date);
     if (!old) { ui.filter = null; ui.tip = 0; ui.homeScroll = 0; }
     ui.saved = !old;
-    await goHome();
+    await goHome(draft.from);
     toast(old ? 'Зміни збережено' : `Додано: ${draft.category.name}, ${formatMoney(record.amount, record.currency)}`);
     keepStorage();
   } finally { saving = false; }
 }
 
-async function remove(record) {
+async function remove({ record, from }) {
   const photos = await store.photos(record.photos).catch(() => []); // для «Скасувати»
   if (!await commit(removeRecord(store.data, record))) return;
   ui.saved = false;
-  await goHome();
+  await goHome(from);
   toast('Запис видалено', { label: 'Скасувати', run: async () => { if (await commit(restoreRecord(store.data, record, photos))) render(); } });
 }
 
+// --- Курс ---
+
+let rateTask = null;
+
+// Раз на день бере курс НБУ. Без зв'язку лишається останній відомий
+function refreshRate(wait) {
+  if (!rateAuto() || get('rateInfo')?.checked === today()) return Promise.resolve(false);
+  rateTask ??= (async () => {
+    try {
+      const day = today();
+      const found = await fetchRate(day, wait);
+      if (!rateAuto()) return false; // вимкнули, поки чекали
+      await store.commit(setRate(store.data, found.rate, [{ key: 'rateInfo', value: { date: found.date, checked: day } }]));
+      if (!stack.length || stack.at(-1) === settingsView) render();
+      return true;
+    } catch { return false; } finally { rateTask = null; }
+  })();
+  return rateTask;
+}
+
+async function switchRateAuto(on) {
+  if (!await commit({ put: { settings: [{ key: 'rateAuto', value: on }] }, remove: on ? { settings: ['rateInfo'] } : {} })) { render(); return; }
+  if (!on) return;
+  toast(await refreshRate() ? 'Курс оновлено' : 'Не вдалося отримати курс. Спробую ще раз, коли буде інтернет.');
+}
+
 async function changeRate() {
-  const value = await askRate(rate(), rate()
-    ? 'Новий курс діятиме для нових записів. Старі залишаться зі своїм.'
+  const manual = Boolean(rate()); // перший курс, введений без інтернету, автооновлення не вимикає
+  const value = await askRate(rate(), manual
+    ? `Новий курс діятиме для нових записів. Старі залишаться зі своїм.${rateAuto() ? ' Оновлення з інтернету вимкнеться.' : ''}`
     : 'Курс запишеться в усі записи, які його ще не мають. Для старої історії підсумки будуть приблизними.');
-  if (value && await commit(setRate(store.data, value))) { render(); toast('Курс збережено'); }
+  if (!value) return;
+  const change = setRate(store.data, value, manual ? [{ key: 'rateAuto', value: false }] : []);
+  if (await commit({ ...change, remove: { settings: ['rateInfo'] } })) { render(); toast('Курс збережено'); }
 }
 
 // --- Налаштування ---
 
-function openSettings() {
-  open(() => settingsScreen({
-    theme: themeChoice(), main: main(), rate: rate(), helper: get('helper', true), lastBackup: get('lastBackup'), persisted: ui.persisted, count: store.data.records.length,
+const openSettings = () => open(settingsView);
+
+function settingsView() {
+  return settingsScreen({
+    theme: themeChoice(), main: main(), rate: rate(), rateAuto: rateAuto(), rateInfo: get('rateInfo'), helper: get('helper', true), lastBackup: get('lastBackup'), persisted: ui.persisted, count: store.data.records.length,
     photos: store.data.records.reduce((n, r) => n + (r.photos?.length ?? 0), 0),
   }, {
     close,
@@ -214,6 +270,7 @@ function openSettings() {
     helper: async (on) => { await put('helper', on); },
     main: async (currency) => { await put('main', currency); render(); },
     rate: changeRate,
+    rateAuto: switchRateAuto,
     categories: () => openCategories(),
     import: openImport,
     csv: async () => {
@@ -222,7 +279,7 @@ function openSettings() {
     },
     backup,
     restore,
-  }));
+  });
 }
 
 async function backup() {
@@ -258,6 +315,7 @@ async function restore(file) {
   Object.assign(ui, { month: monthOf(today()), filter: null, tip: 0, saved: false, homeScroll: 0 });
   await goHome();
   toast(`Відновлено, записів: ${copy.data.records.length}`);
+  refreshRate();
 }
 
 function openImport() {
@@ -350,7 +408,10 @@ async function start() {
   watchSystemTheme(render);
   // Після повернення з іншої вкладки показуємо свіжі дані; незбережене введення не чіпаємо
   let day = today();
+  refreshRate();
+  addEventListener('online', () => refreshRate());
   document.addEventListener('visibilitychange', async () => {
+    if (!document.hidden) refreshRate();
     if (document.hidden || stack.length) return;
     await store.reload().catch(() => location.reload());
     if (day !== today()) { if (ui.month === monthOf(day)) ui.month = monthOf(today()); day = today(); }

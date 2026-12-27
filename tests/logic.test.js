@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { parseMinor, formatMoney, convert, parseRate, formatRate } from '../js/money.js';
 import { shiftDay, shiftMonth, dayTitle } from '../js/dates.js';
 import { ringSegments, orbitCategories, monthSummary } from '../js/summary.js';
+import { readRate } from '../js/rate.js';
 import { DEFAULT_CATEGORIES } from '../js/categories.js';
 import { helperTips } from '../js/helper.js';
 import { pressKey } from '../js/ui/add.js';
@@ -65,4 +66,17 @@ test('помічник: похвала, зауваження й тиша без 
   assert.equal(tips([r('expense', 100000, '2026-12-25'), r('expense', 100)])[0].mood, 'calm'); // історії 2 дні
   assert.match(tips(past)[0].text, /ще не записано/);
   assert.match(tips([...past, r('income', 40000)]).at(-1).text, /більші за надходження на 600/);
+});
+
+test('курс НБУ: правильна відповідь і зіпсовані', () => {
+  assert.deepEqual(readRate([{ r030: 978, txt: 'Євро', rate: 12.3456, cc: 'EUR', exchangedate: '27.12.2026' }]), { rate: 123456, date: '2026-12-27' });
+  assert.equal(readRate([{ rate: 12.3, cc: 'EUR', exchangedate: '01.02.2026' }]).rate, 123000);
+  for (const bad of [null, {}, [], [{ cc: 'USD', rate: 1, exchangedate: '27.12.2026' }], [{ cc: 'EUR', rate: '12', exchangedate: '27.12.2026' }], [{ cc: 'EUR', rate: 0, exchangedate: '27.12.2026' }], [{ cc: 'EUR', rate: -1, exchangedate: '27.12.2026' }], [{ cc: 'EUR', rate: 12 }]]) assert.equal(readRate(bad), null);
+});
+
+test('надходження за категоріями', () => {
+  const r = (kind, categoryId, amount) => ({ kind, categoryId, amount, currency: 'UAH', rate: null, date: '2026-12-05' });
+  const s = monthSummary([r('income', 'a', 100), r('income', 'b', 300), r('expense', 'c', 50)], '2026-12', 'UAH');
+  assert.deepEqual(s.incomeByCategory, [{ id: 'b', sum: 300, share: 0.75 }, { id: 'a', sum: 100, share: 0.25 }]);
+  assert.deepEqual(s.byCategory, [{ id: 'c', sum: 50, share: 1 }]);
 });
